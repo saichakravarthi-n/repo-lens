@@ -1,3 +1,18 @@
+import { useId, useState } from "react";
+
+const SHORT = {
+  ingest: "Ingest",
+  markdown: "Docs",
+  manifests: "Manifests",
+  structure: "Layout",
+  routes: "Routes",
+  symbols: "Symbols",
+  imports: "Imports",
+  ask: "Ask",
+  "tree-sitter": "tree-sitter",
+  embeddings: "Embeddings",
+};
+
 const KIND_LABEL = {
   deterministic: "Deterministic",
   heuristic: "Heuristic",
@@ -6,91 +21,97 @@ const KIND_LABEL = {
   hybrid: "Hybrid",
 };
 
-function ToolRow({ tool, index, planned }) {
-  return (
-    <li
-      className={`understand-step${planned ? " is-planned" : ""}`}
-      style={{ "--step-i": index }}
-    >
-      <div className="understand-step-rail" aria-hidden="true">
-        <span className="understand-step-dot" />
-      </div>
-      <div className="understand-step-body">
-        <div className="understand-step-top">
-          <h3>{tool.name}</h3>
-          <span className="understand-step-meta">
-            <span className="understand-kind">{KIND_LABEL[tool.kind] || tool.kind}</span>
-            <span className={`understand-status status-${tool.status}`}>
-              {planned ? "Planned" : "Used"}
-            </span>
-          </span>
-        </div>
-        <p>{tool.detail}</p>
-      </div>
-    </li>
-  );
-}
-
 export default function UnderstandingStack({ understanding }) {
+  const panelId = useId();
+  const [activeId, setActiveId] = useState(null);
+
   if (!understanding?.tools?.length) return null;
 
   const used = understanding.tools.filter((t) => t.status === "used");
   const planned = understanding.tools.filter((t) => t.status === "planned");
-  const skipped = understanding.tools.filter(
-    (t) => t.status !== "used" && t.status !== "planned"
-  );
+  const active = understanding.tools.find((t) => t.id === activeId) || null;
+  const showPlanned = activeId === "__planned";
+
+  function toggle(id) {
+    setActiveId((cur) => (cur === id ? null : id));
+  }
 
   return (
-    <div className="understand-panel">
-      <div className="understand-hero">
-        <p className="understand-summary">{understanding.summary}</p>
-        <div className="understand-mode">
-          <span className="stack-pill">{understanding.mode}</span>
-          <span className="stack-pill">
-            LLM: {understanding.llm === "off" ? "off" : understanding.llm}
+    <div className="lens">
+      <div className="lens-bar">
+        <div className="lens-label">
+          <span className="lens-label-kicker">Understood with</span>
+          <span className="lens-label-mode">
+            {understanding.llm === "off" ? "no LLM" : "LLM optional"}
           </span>
-          <span className="stack-pill">
-            {used.length} active · {planned.length} planned
-          </span>
+        </div>
+
+        <div className="lens-flow" role="list">
+          {used.map((tool, i) => {
+            const selected = activeId === tool.id;
+            return (
+              <div className="lens-flow-item" role="listitem" key={tool.id}>
+                {i > 0 && <span className="lens-sep" aria-hidden="true" />}
+                <button
+                  type="button"
+                  className={`lens-chip${selected ? " is-on" : ""}`}
+                  aria-pressed={selected}
+                  aria-controls={panelId}
+                  onClick={() => toggle(tool.id)}
+                >
+                  {SHORT[tool.id] || tool.name}
+                </button>
+              </div>
+            );
+          })}
+          {planned.length > 0 && (
+            <div className="lens-flow-item" role="listitem">
+              <span className="lens-sep" aria-hidden="true" />
+              <button
+                type="button"
+                className={`lens-chip lens-chip-planned${showPlanned ? " is-on" : ""}`}
+                aria-pressed={showPlanned}
+                aria-controls={panelId}
+                onClick={() => toggle("__planned")}
+              >
+                +{planned.length} planned
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="understand-groups">
-        <section className="understand-group" aria-labelledby="understand-used-heading">
-          <h3 id="understand-used-heading" className="understand-group-title">
-            Active on this map
-          </h3>
-          <ol className="understand-steps">
-            {used.map((tool, i) => (
-              <ToolRow key={tool.id} tool={tool} index={i} planned={false} />
-            ))}
-          </ol>
-        </section>
-
-        {planned.length > 0 && (
-          <section className="understand-group" aria-labelledby="understand-planned-heading">
-            <h3 id="understand-planned-heading" className="understand-group-title">
-              Next upgrades
-            </h3>
-            <ol className="understand-steps">
-              {planned.map((tool, i) => (
-                <ToolRow key={tool.id} tool={tool} index={i} planned />
-              ))}
-            </ol>
-          </section>
+      <div
+        id={panelId}
+        className={`lens-detail${active || showPlanned ? " is-open" : ""}`}
+        hidden={!active && !showPlanned}
+      >
+        {active && (
+          <>
+            <div className="lens-detail-top">
+              <strong>{active.name}</strong>
+              <span>
+                {KIND_LABEL[active.kind] || active.kind} · used on this map
+              </span>
+            </div>
+            <p>{active.detail}</p>
+          </>
         )}
-
-        {skipped.length > 0 && (
-          <section className="understand-group" aria-labelledby="understand-skipped-heading">
-            <h3 id="understand-skipped-heading" className="understand-group-title">
-              Skipped
-            </h3>
-            <ol className="understand-steps">
-              {skipped.map((tool, i) => (
-                <ToolRow key={tool.id} tool={tool} index={i} planned />
+        {showPlanned && (
+          <>
+            <div className="lens-detail-top">
+              <strong>Planned upgrades</strong>
+              <span>Not wired yet</span>
+            </div>
+            <ul className="lens-planned-list">
+              {planned.map((tool) => (
+                <li key={tool.id}>
+                  <span>{tool.name}</span>
+                  <span>{tool.detail}</span>
+                </li>
               ))}
-            </ol>
-          </section>
+            </ul>
+          </>
         )}
       </div>
     </div>

@@ -565,185 +565,182 @@ a {
   color: var(--ink-3);
 }
 
-/* Understanding pipeline */
-.understand-panel {
-  border: 1px solid var(--line);
-  background:
-    linear-gradient(135deg, rgba(15, 118, 110, 0.05), transparent 42%),
-    rgba(255, 255, 255, 0.82);
-  padding: 1.1rem 1.15rem 1.25rem;
-  display: grid;
-  gap: 1.15rem;
-}
-
-.understand-hero {
-  display: grid;
-  gap: 0.65rem;
-  padding-bottom: 0.85rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.understand-summary {
-  margin: 0;
-  color: var(--ink-2);
-  text-wrap: pretty;
-  max-width: 62ch;
-  line-height: 1.45;
-}
-
-.understand-mode {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.understand-groups {
-  display: grid;
-  gap: 1.25rem;
-}
-
-.understand-group {
+/* Understanding lens — compact, expandable */
+.lens {
   display: grid;
   gap: 0.55rem;
+  margin-top: 0.25rem;
 }
 
-.understand-group-title {
-  margin: 0;
+.lens-bar {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.lens-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 0.75rem;
+}
+
+.lens-label-kicker {
   font-family: var(--mono);
   font-size: 0.72rem;
-  font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-3);
 }
 
-.understand-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
+.lens-label-mode {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--accent);
+}
+
+.lens-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0;
+}
+
+.lens-flow-item {
+  display: inline-flex;
+  align-items: center;
   gap: 0;
 }
 
-.understand-step {
-  --step-i: 0;
-  display: grid;
-  grid-template-columns: 1.1rem minmax(0, 1fr);
-  gap: 0.75rem;
-  align-items: stretch;
-  animation: understand-in 420ms var(--ease) both;
-  animation-delay: calc(var(--step-i) * 45ms);
-}
-
-.understand-step-rail {
+.lens-sep {
+  width: 0.85rem;
+  height: 1px;
+  margin: 0 0.2rem;
+  background: var(--line);
   position: relative;
-  display: flex;
-  justify-content: center;
-  padding-top: 0.55rem;
 }
 
-.understand-step-rail::before {
+.lens-sep::after {
   content: "";
   position: absolute;
-  top: 1.05rem;
-  bottom: -0.15rem;
-  left: 50%;
-  width: 1px;
-  transform: translateX(-50%);
-  background: linear-gradient(180deg, var(--accent), rgba(15, 118, 110, 0.15));
+  right: -1px;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-right: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+  transform: translateY(-50%) rotate(45deg);
 }
 
-.understand-step:last-child .understand-step-rail::before {
+.lens-chip {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  padding: 0.28rem 0.45rem;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease);
+}
+
+.lens-chip:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.lens-chip.is-on {
+  background: var(--accent-soft);
+  border-color: rgba(15, 118, 110, 0.35);
+  color: var(--accent);
+}
+
+.lens-chip-planned {
+  color: var(--ink-3);
+  border-style: dashed;
+  border-color: var(--line);
+}
+
+.lens-chip-planned.is-on,
+.lens-chip-planned:hover {
+  color: var(--ink-2);
+  background: rgba(15, 23, 42, 0.04);
+  border-color: var(--ink-3);
+}
+
+.lens-detail {
+  overflow: hidden;
+  border-left: 2px solid var(--accent);
+  padding: 0.55rem 0 0.15rem 0.85rem;
+  animation: lens-open 220ms var(--ease) both;
+}
+
+.lens-detail[hidden] {
   display: none;
 }
 
-.understand-step.is-planned .understand-step-rail::before {
-  background: linear-gradient(180deg, var(--line), transparent);
-}
-
-.understand-step-dot {
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
-}
-
-.understand-step.is-planned .understand-step-dot {
-  background: transparent;
-  border: 1.5px dashed var(--ink-3);
-  box-shadow: none;
-}
-
-.understand-step-body {
-  padding: 0.35rem 0 0.85rem;
-  min-width: 0;
-}
-
-.understand-step-top {
+.lens-detail-top {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
   gap: 0.35rem 0.75rem;
   margin-bottom: 0.2rem;
 }
 
-.understand-step-body h3 {
-  margin: 0;
-  font-size: 0.98rem;
-  letter-spacing: -0.015em;
+.lens-detail-top strong {
+  font-size: 0.92rem;
+  letter-spacing: -0.01em;
   font-weight: 600;
 }
 
-.understand-step-meta {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  align-items: center;
-}
-
-.understand-status {
-  font-family: var(--mono);
-  font-size: 0.65rem;
-  white-space: nowrap;
-  color: var(--accent);
-  letter-spacing: 0.02em;
-}
-
-.understand-status.status-planned,
-.understand-step.is-planned .understand-status {
-  color: var(--ink-3);
-}
-
-.understand-kind {
+.lens-detail-top span {
   font-family: var(--mono);
   font-size: 0.68rem;
   color: var(--ink-3);
+  letter-spacing: 0.03em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
-.understand-step-body p {
+.lens-detail p {
   margin: 0;
-  font-size: 0.88rem;
   color: var(--ink-2);
+  font-size: 0.9rem;
   line-height: 1.45;
   text-wrap: pretty;
+  max-width: 52rem;
 }
 
-.understand-step.is-planned .understand-step-body h3,
-.understand-step.is-planned .understand-step-body p {
+.lens-planned-list {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.lens-planned-list li {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.lens-planned-list li > span:first-child {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.lens-planned-list li > span:last-child {
+  font-size: 0.84rem;
   color: var(--ink-3);
+  line-height: 1.4;
 }
 
-@keyframes understand-in {
+@keyframes lens-open {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(-4px);
   }
   to {
     opacity: 1;
@@ -752,7 +749,7 @@ a {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .understand-step {
+  .lens-detail {
     animation: none;
   }
 }
@@ -764,12 +761,8 @@ a {
     gap: 0.3rem;
   }
 
-  .understand-panel {
-    padding: 0.95rem;
-  }
-
-  .understand-step {
-    gap: 0.6rem;
+  .lens-sep {
+    width: 0.55rem;
   }
 }
 

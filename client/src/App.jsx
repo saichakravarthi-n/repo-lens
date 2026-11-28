@@ -329,11 +329,6 @@ export default function App() {
                 <span>
                   manifests: <b>{(data.overview.manifests || []).slice(0, 5).join(", ") || "none"}</b>
                 </span>
-                {data.understanding?.mode && (
-                  <span>
-                    understanding: <b>{data.understanding.llm === "off" ? "deterministic" : "hybrid"}</b>
-                  </span>
-                )}
               </div>
               {data.repo.stack?.length > 0 && (
                 <div className="stack-list">
@@ -344,24 +339,15 @@ export default function App() {
                   ))}
                 </div>
               )}
+              {data.understanding && (
+                <UnderstandingStack understanding={data.understanding} />
+              )}
               <div className="actions">
                 <button className="btn btn-ghost" type="button" onClick={reset}>
                   Map another repo
                 </button>
               </div>
             </div>
-
-            {data.understanding && (
-              <div className="section">
-                <div className="section-head section-head-stack">
-                  <h2 className="section-title">How we understand this folder</h2>
-                  <p className="section-note">
-                    Every scanner and method used for this map — no closed LLM required
-                  </p>
-                </div>
-                <UnderstandingStack understanding={data.understanding} />
-              </div>
-            )}
 
             <div className="section">
               <div className="section-head">
