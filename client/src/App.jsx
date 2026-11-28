@@ -315,6 +315,12 @@ export default function App() {
                 <span>
                   <b>{data.overview.filesScanned || 0}</b> files scanned
                 </span>
+                <span>
+                  <b>{data.overview.importEdges || data.importEdges?.length || 0}</b>{" "}
+                  {(data.overview.importEdges || data.importEdges?.length || 0) === 1
+                    ? "import edge"
+                    : "import edges"}
+                </span>
                 {data.localPath && (
                   <span>
                     path: <b>{data.localPath}</b>
@@ -323,6 +329,11 @@ export default function App() {
                 <span>
                   manifests: <b>{(data.overview.manifests || []).slice(0, 5).join(", ") || "none"}</b>
                 </span>
+                {data.understanding?.mode && (
+                  <span>
+                    understanding: <b>{data.understanding.llm === "off" ? "deterministic" : "hybrid"}</b>
+                  </span>
+                )}
               </div>
               {data.repo.stack?.length > 0 && (
                 <div className="stack-list">
@@ -342,9 +353,11 @@ export default function App() {
 
             {data.understanding && (
               <div className="section">
-                <div className="section-head">
+                <div className="section-head section-head-stack">
                   <h2 className="section-title">How we understand this folder</h2>
-                  <p className="section-note">Tools and methods used for this map — no closed LLM required</p>
+                  <p className="section-note">
+                    Every scanner and method used for this map — no closed LLM required
+                  </p>
                 </div>
                 <UnderstandingStack understanding={data.understanding} />
               </div>
