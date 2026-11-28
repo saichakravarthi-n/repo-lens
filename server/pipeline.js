@@ -63,7 +63,11 @@ export function buildUnderstandingPipeline({ meta, code, imports, docs, manifest
       name: "Import graph",
       kind: "open-source-style",
       status: "used",
-      detail: `Cross-folder import edges from source (${imports?.stats?.graphEdges || 0} edges across ${imports?.stats?.filesWithImports || 0} files)`,
+      detail: (() => {
+        const edges = imports?.stats?.graphEdges || 0;
+        const files = imports?.stats?.filesWithImports || 0;
+        return `Cross-folder import edges from source (${edges} ${edges === 1 ? "edge" : "edges"} across ${files} ${files === 1 ? "file" : "files"})`;
+      })(),
     },
     {
       id: "ask",
