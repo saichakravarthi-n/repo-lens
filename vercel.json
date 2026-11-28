@@ -1,0 +1,24 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "client/dist",
+  "installCommand": "npm install",
+  "framework": null,
+  "rewrites": [
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ],
+  "functions": {
+    "api/analyze.js": {
+      "maxDuration": 60,
+      "memory": 1024
+    },
+    "api/ask.js": {
+      "maxDuration": 30,
+      "memory": 512
+    },
+    "api/health.js": {
+      "maxDuration": 10,
+      "memory": 256
+    }
+  }
+}

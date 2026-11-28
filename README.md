@@ -38,6 +38,23 @@ npm start
 
 Serves the built UI from the API on `http://127.0.0.1:8787`.
 
+## Deploy on Vercel
+
+This repo includes `vercel.json`:
+
+- **Build Command:** `npm run build`
+- **Output Directory:** `client/dist` (not root `dist`)
+- **API:** serverless routes under `/api/*`
+
+In the Vercel project settings, either leave Framework Preset empty / Other, or ensure Output Directory is **`client/dist`**. Do not set it to `dist`.
+
+```bash
+# from repo root
+npx vercel --prod
+```
+
+On Vercel, public **git URLs** and **folder upload** work. Local absolute paths do not (serverless has no access to your laptop disk).
+
 ## Limits
 
 - Remote git: **public repos only**; shallow clone (~45s timeout).
