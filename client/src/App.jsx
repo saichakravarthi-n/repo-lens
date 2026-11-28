@@ -4,6 +4,9 @@ import CodeAtlas from "./CodeAtlas.jsx";
 import AskPanel from "./AskPanel.jsx";
 import UnderstandingStack from "./UnderstandingStack.jsx";
 import { filesFromDirectoryInput } from "./folderUpload.js";
+import { filterByPart, filterApiGroups, buildAskSuggestions } from "./focusFilter.js";
+import { buildMarkdownReport, downloadMarkdownReport, copyText } from "./exportReport.js";
+import { loadRecents, saveRecent, clearRecents } from "./recents.js";
 
 const EXAMPLES = [
   "https://github.com/sindresorhus/is-plain-obj",
@@ -37,7 +40,11 @@ export default function App() {
   const [data, setData] = useState(null);
   const [loadTick, setLoadTick] = useState(0);
   const [focusPart, setFocusPart] = useState(null);
+  const [filterOn, setFilterOn] = useState(true);
+  const [actionNote, setActionNote] = useState("");
+  const [recents, setRecents] = useState(() => loadRecents());
   const fileInputRef = useRef(null);
+  const atlasRef = useRef(null);
 
   const loadSteps = sourceMode === "git" ? LOAD_STEPS_GIT : LOAD_STEPS_LOCAL;
 
@@ -50,11 +57,29 @@ export default function App() {
     return () => clearInterval(id);
   }, [status, loadSteps.length]);
 
-  async function runAnalyze(body) {
+  useEffect(() => {
+    if (!actionNote) return undefined;
+    const id = setTimeout(() => setActionNote(""), 2200);
+    return () => clearTimeout(id);
+  }, [actionNote]);
+
+  function rememberSuccess(payload, meta) {
+    const next = saveRecent({
+      kind: meta.kind,
+      url: meta.url || null,
+      localPath: meta.localPath || null,
+      label: meta.label || payload.repo?.name || "Project",
+      title: payload.overview?.title || payload.repo?.title || payload.repo?.name,
+    });
+    setRecents(next);
+  }
+
+  async function runAnalyze(body, recentMeta) {
     setStatus("loading");
     setError("");
     setData(null);
     setFocusPart(null);
+    setFilterOn(true);
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
@@ -68,6 +93,7 @@ export default function App() {
       setData(payload);
       setStatus("ready");
       setFocusPart(payload.parts?.[0]?.id || null);
+      if (recentMeta) rememberSuccess(payload, recentMeta);
     } catch (err) {
       setStatus("error");
       setError(err.message || "Something went wrong.");
@@ -84,7 +110,10 @@ export default function App() {
     }
     setSourceMode("git");
     setUrl(value);
-    await runAnalyze({ url: value });
+    await runAnalyze(
+      { url: value },
+      { kind: "git", url: value, label: value.replace(/^https?:\/\//, "") }
+    );
   }
 
   async function analyzeLocalPath(nextPath) {
@@ -98,7 +127,10 @@ export default function App() {
     setSourceMode("local");
     setLocalPath(value);
     setPickedLabel("");
-    await runAnalyze({ localPath: value });
+    await runAnalyze(
+      { localPath: value },
+      { kind: "local-path", localPath: value, label: value }
+    );
   }
 
   async function onPickFolder(e) {
@@ -116,7 +148,10 @@ export default function App() {
       }
       setPickedLabel(`${folderName} (${files.length} files)`);
       setLocalPath("");
-      await runAnalyze({ folderName, files });
+      await runAnalyze(
+        { folderName, files },
+        { kind: "upload", label: folderName }
+      );
     } catch (err) {
       setStatus("error");
       setError(err.message || "Could not read that folder.");
@@ -131,15 +166,73 @@ export default function App() {
     else analyzeLocalPath();
   }
 
+  function openRecent(item) {
+    if (item.kind === "git" && item.url) {
+      analyzeGit(item.url);
+    } else if (item.kind === "local-path" && item.localPath) {
+      analyzeLocalPath(item.localPath);
+    }
+  }
+
   function reset() {
     setStatus("idle");
     setError("");
     setData(null);
     setFocusPart(null);
     setPickedLabel("");
+    setRecents(loadRecents());
+  }
+
+  async function onExport() {
+    if (!data) return;
+    downloadMarkdownReport(data);
+    setActionNote("Report downloaded");
+  }
+
+  async function onCopyReport() {
+    if (!data) return;
+    const ok = await copyText(buildMarkdownReport(data));
+    setActionNote(ok ? "Report copied" : "Could not copy");
+  }
+
+  function onSelectPart(id) {
+    setFocusPart(id);
+    setFilterOn(true);
+    // Scroll atlas into view so focus feels actionable
+    requestAnimationFrame(() => {
+      atlasRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
   }
 
   const chapters = useMemo(() => data?.narrative || [], [data]);
+  const askSuggestions = useMemo(() => buildAskSuggestions(data), [data]);
+
+  const focusedApis = useMemo(() => {
+    if (!data) return [];
+    if (!filterOn || !focusPart) return data.apis || [];
+    return filterByPart(data.apis || [], focusPart);
+  }, [data, filterOn, focusPart]);
+
+  const focusedGroups = useMemo(() => {
+    if (!data) return [];
+    if (!filterOn || !focusPart) return data.apiGroups || [];
+    return filterApiGroups(data.apiGroups || [], data.apis || [], focusPart);
+  }, [data, filterOn, focusPart]);
+
+  const focusedFns = useMemo(() => {
+    if (!data) return [];
+    if (!filterOn || !focusPart) return data.functions || [];
+    return filterByPart(data.functions || [], focusPart);
+  }, [data, filterOn, focusPart]);
+
+  const focusedDocs = useMemo(() => {
+    if (!data) return [];
+    if (!filterOn || !focusPart) return data.documents || [];
+    return filterByPart(data.documents || [], focusPart, (d) => d.path);
+  }, [data, filterOn, focusPart]);
+
+  const focusPartMeta = data?.parts?.find((p) => p.id === focusPart) || null;
+  const filtering = Boolean(filterOn && focusPart);
 
   return (
     <div className="app-shell">
@@ -148,9 +241,9 @@ export default function App() {
           <div className="brand-mark">
             Repo <span>Lens</span>
           </div>
-          <div className="brand-tag">Guided map · git URL or local folder</div>
+          <div className="brand-tag">Map · focus · ask · export</div>
         </div>
-        <div className="topbar-meta">docs + APIs + ask · not a raw file browser</div>
+        <div className="topbar-meta">turn a folder into a working brief</div>
       </header>
 
       <main className="stage">
@@ -160,9 +253,9 @@ export default function App() {
               Repo <span>Lens</span>
             </h1>
             <p className="entry-lead">
-              Point Lens at a public git URL or a local project folder. It reads
-              docs and source, maps APIs and functions, then lets you ask
-              anything about that repo.
+              Point Lens at a public git URL or a local project folder. It maps
+              structure, APIs, and functions, lets you focus a part, ask grounded
+              questions, and export a markdown brief.
             </p>
 
             <div className="source-tabs" role="tablist" aria-label="Source type">
@@ -268,6 +361,49 @@ export default function App() {
               )}
             </form>
 
+            {recents.length > 0 && status !== "loading" && (
+              <div className="recents">
+                <div className="recents-head">
+                  <span className="hint-label">Recent</span>
+                  <button
+                    type="button"
+                    className="linkish"
+                    onClick={() => setRecents(clearRecents())}
+                  >
+                    Clear
+                  </button>
+                </div>
+                <div className="recents-list">
+                  {recents.map((r) => {
+                    const canReopen = r.kind === "git" || r.kind === "local-path";
+                    return (
+                      <button
+                        key={`${r.kind}:${r.url || r.localPath || r.label}:${r.at}`}
+                        type="button"
+                        className="recent-chip"
+                        disabled={!canReopen}
+                        title={
+                          canReopen
+                            ? r.url || r.localPath
+                            : "Folder uploads can’t be restored — choose the folder again"
+                        }
+                        onClick={() => canReopen && openRecent(r)}
+                      >
+                        <strong>{r.title || r.label}</strong>
+                        <span>
+                          {r.kind === "git"
+                            ? r.url?.replace(/^https?:\/\//, "")
+                            : r.kind === "local-path"
+                              ? r.localPath
+                              : `${r.label} (upload)`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {status === "error" && (
               <div className="error-banner" role="alert">
                 <strong>Could not map that repo</strong>
@@ -343,10 +479,85 @@ export default function App() {
                 <UnderstandingStack understanding={data.understanding} />
               )}
               <div className="actions">
+                <button className="btn btn-primary" type="button" onClick={onExport}>
+                  Export markdown
+                </button>
+                <button className="btn btn-ghost" type="button" onClick={onCopyReport}>
+                  Copy report
+                </button>
                 <button className="btn btn-ghost" type="button" onClick={reset}>
                   Map another repo
                 </button>
+                {actionNote && <span className="action-note">{actionNote}</span>}
               </div>
+            </div>
+
+            <div className="section">
+              <div className="section-head section-head-stack">
+                <h2 className="section-title">How the parts connect</h2>
+                <p className="section-note">
+                  Click a part to focus APIs, functions, and docs under it
+                </p>
+              </div>
+              <RepoMap
+                parts={data.parts || []}
+                connections={data.connections || []}
+                activeId={focusPart}
+                onSelect={onSelectPart}
+              />
+              {focusPartMeta && (
+                <div className="focus-bar">
+                  <div className="focus-bar-main">
+                    <span className="focus-kicker">Focus</span>
+                    <strong>{focusPartMeta.name}</strong>
+                    <span className="focus-role">{focusPartMeta.role}</span>
+                    <span className="focus-counts">
+                      {focusedApis.length} APIs · {focusedFns.length} functions ·{" "}
+                      {focusedDocs.length} docs
+                    </span>
+                  </div>
+                  <div className="focus-bar-actions">
+                    <button
+                      type="button"
+                      className={`chip${filterOn ? " chip-on" : ""}`}
+                      onClick={() => setFilterOn((v) => !v)}
+                    >
+                      {filterOn ? "Filtering on" : "Show all"}
+                    </button>
+                    <button
+                      type="button"
+                      className="chip"
+                      onClick={() =>
+                        atlasRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+                      }
+                    >
+                      Jump to symbols
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="section" ref={atlasRef}>
+              <div className="section-head section-head-stack">
+                <h2 className="section-title">APIs &amp; functions</h2>
+                <p className="section-note">
+                  {filtering
+                    ? `Scoped to ${focusPartMeta?.name || focusPart}`
+                    : "Every detected route and symbol, with a plain-language note"}
+                </p>
+              </div>
+              <CodeAtlas
+                apis={focusedApis}
+                apiGroups={focusedGroups}
+                functions={focusedFns}
+                focusLabel={filtering ? focusPartMeta?.name || focusPart : null}
+                emptyHint={
+                  filtering && !focusedApis.length && !focusedFns.length
+                    ? "nothing indexed under this part"
+                    : null
+                }
+              />
             </div>
 
             <div className="section">
@@ -363,31 +574,7 @@ export default function App() {
                 repoName={data.repo?.name}
                 url={sourceMode === "git" ? url : undefined}
                 localPath={data.localPath || localPath || undefined}
-              />
-            </div>
-
-            <div className="section">
-              <div className="section-head">
-                <h2 className="section-title">How the parts connect</h2>
-                <p className="section-note">Interactive map from layout + doc mentions</p>
-              </div>
-              <RepoMap
-                parts={data.parts || []}
-                connections={data.connections || []}
-                activeId={focusPart}
-                onSelect={setFocusPart}
-              />
-            </div>
-
-            <div className="section">
-              <div className="section-head">
-                <h2 className="section-title">APIs &amp; functions</h2>
-                <p className="section-note">Every detected route and symbol, with a plain-language note</p>
-              </div>
-              <CodeAtlas
-                apis={data.apis || []}
-                apiGroups={data.apiGroups || []}
-                functions={data.functions || []}
+                suggestions={askSuggestions}
               />
             </div>
 
@@ -418,7 +605,7 @@ export default function App() {
                               type="button"
                               className={`stop${focusPart === stop.id ? " active" : ""}`}
                               key={stop.id}
-                              onClick={() => setFocusPart(stop.id)}
+                              onClick={() => onSelectPart(stop.id)}
                             >
                               <strong>{stop.title}</strong>
                               <span>{stop.detail}</span>
@@ -433,13 +620,40 @@ export default function App() {
             </div>
 
             <div className="section">
+              <div className="section-head section-head-stack">
+                <h2 className="section-title">
+                  {filtering ? `Documents in ${focusPartMeta?.name || focusPart}` : "Documents in the lens"}
+                </h2>
+                <p className="section-note">
+                  {filtering ? "Filtered by the focused map part" : "Primary evidence for the narrative"}
+                </p>
+              </div>
+              <div className="doc-list">
+                {(filtering ? focusedDocs : data.documents || []).slice(0, 12).map((doc) => (
+                  <div className="doc-row" key={doc.path}>
+                    <div className="doc-path">{doc.path}</div>
+                    {doc.excerpt && <p className="doc-excerpt">{doc.excerpt}</p>}
+                  </div>
+                ))}
+                {filtering && focusedDocs.length === 0 && (
+                  <div className="empty-atlas">No docs under this part.</div>
+                )}
+              </div>
+            </div>
+
+            <div className="section">
               <div className="section-head">
                 <h2 className="section-title">Top-level structure</h2>
                 <p className="section-note">Used to place the map nodes</p>
               </div>
               <div className="structure-rail">
                 {(data.structure || []).slice(0, 18).map((item) => (
-                  <div className="struct-item" key={item.name}>
+                  <button
+                    type="button"
+                    className={`struct-item struct-btn${focusPart === item.name ? " on" : ""}`}
+                    key={item.name}
+                    onClick={() => onSelectPart(item.name)}
+                  >
                     <div className="struct-name" data-kind={item.kind}>
                       {item.name}
                     </div>
@@ -451,22 +665,7 @@ export default function App() {
                           .join(" · ")}
                       </div>
                     )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="section">
-              <div className="section-head">
-                <h2 className="section-title">Documents in the lens</h2>
-                <p className="section-note">Primary evidence for the narrative</p>
-              </div>
-              <div className="doc-list">
-                {(data.documents || []).slice(0, 12).map((doc) => (
-                  <div className="doc-row" key={doc.path}>
-                    <div className="doc-path">{doc.path}</div>
-                    {doc.excerpt && <p className="doc-excerpt">{doc.excerpt}</p>}
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>

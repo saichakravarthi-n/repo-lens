@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const METHOD_COLORS = {
   GET: "#0f766e",
@@ -197,13 +197,33 @@ function FunctionExplorer({ functions, activeId, onSelect }) {
   );
 }
 
-export default function CodeAtlas({ apis = [], apiGroups = [], functions = [] }) {
+export default function CodeAtlas({
+  apis = [],
+  apiGroups = [],
+  functions = [],
+  focusLabel = null,
+  emptyHint = null,
+}) {
   const [tab, setTab] = useState(apis.length ? "apis" : "functions");
   const [activeApi, setActiveApi] = useState(apiGroups[0]?.id || null);
   const [activeFn, setActiveFn] = useState(functions[0]?.id || null);
 
+  // When the focused slice changes, reset selection to the first available item
+  useEffect(() => {
+    setActiveApi(apiGroups[0]?.id || null);
+    setActiveFn(functions[0]?.id || null);
+    if (!apis.length && functions.length) setTab("functions");
+    else if (apis.length) setTab("apis");
+  }, [apis, apiGroups, functions]);
+
   return (
     <div className="code-atlas">
+      {focusLabel && (
+        <div className="atlas-focus-banner">
+          Showing symbols under <strong>{focusLabel}</strong>
+          {emptyHint ? ` · ${emptyHint}` : ""}
+        </div>
+      )}
       <div className="atlas-tabs">
         <button
           type="button"

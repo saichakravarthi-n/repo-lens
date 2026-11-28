@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-const SUGGESTIONS = [
+const DEFAULT_SUGGESTIONS = [
   "What is this project for?",
   "What APIs does it expose?",
   "How do I install or run it?",
@@ -8,7 +8,16 @@ const SUGGESTIONS = [
   "How is the repo structured?",
 ];
 
-export default function AskPanel({ sessionId, askBundle, repoName, url, localPath }) {
+export default function AskPanel({
+  sessionId,
+  askBundle,
+  repoName,
+  url,
+  localPath,
+  suggestions,
+}) {
+  const starterSuggestions =
+    suggestions?.length > 0 ? suggestions : DEFAULT_SUGGESTIONS;
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -82,7 +91,7 @@ export default function AskPanel({ sessionId, askBundle, repoName, url, localPat
 
       {!messages.length && (
         <div className="ask-suggestions">
-          {SUGGESTIONS.map((s) => (
+          {starterSuggestions.map((s) => (
             <button key={s} type="button" className="chip" disabled={busy} onClick={() => ask(s)}>
               {s}
             </button>

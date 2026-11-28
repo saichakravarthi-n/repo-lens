@@ -4,6 +4,13 @@ Map a **public git URL** or a **local project folder**. Repo Lens reads README /
 
 Answers use the indexed session (docs, APIs, functions, source excerpts). If `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` is set in the environment, answers are LLM-polished from that context; otherwise a retrieval synthesizer answers from the same index.
 
+### Useful workflows
+
+- **Focus a part** on the map (or structure rail) to filter APIs, functions, and docs under that folder.
+- **Export markdown** / copy a brief of overview, APIs, functions, and walkthrough.
+- **Recent** git URLs and local paths reopen from the start screen.
+- **Ask starters** are generated from the APIs/functions found in this map.
+
 ## Requirements
 
 - Node.js 20+
