@@ -201,48 +201,89 @@ export function buildChunks(analysis) {
   return chunks;
 }
 
+const STOPWORDS = new Set([
+  "a", "an", "the", "and", "or", "to", "of", "in", "on", "for", "with", "from", "by", "as",
+  "is", "are", "was", "were", "be", "been", "it", "its", "this", "that", "these", "those",
+  "how", "many", "much", "can", "could", "would", "should", "will", "at", "same", "time",
+  "do", "does", "did", "what", "which", "who", "when", "where", "why", "about", "into",
+  "your", "you", "we", "they", "them", "their", "our", "any", "all", "also", "just",
+]);
+
 function tokenize(q) {
   return String(q || "")
     .toLowerCase()
     .replace(/[^a-z0-9_./:+\s-]/g, " ")
     .split(/\s+/)
-    .filter((t) => t.length > 1);
+    .filter((t) => t.length > 1 && !STOPWORDS.has(t));
+}
+
+function isNoiseChunk(c) {
+  const path = String(c.path || c.title || "").toLowerCase();
+  const text = String(c.text || "").toLowerCase();
+  if (/\/fonts?\//.test(path) || /\.woff2?$|\.ttf$|\.otf$/.test(path)) return true;
+  if (/ofl\.txt$|license|licence|copying$/.test(path) && /font|sil open font/.test(text)) return true;
+  if (/sil open font license|reserved font name/.test(text) && text.length > 200) return true;
+  if (/node_modules\//.test(path) || /package-lock\.json$/.test(path)) return true;
+  return false;
 }
 
 export function retrieveChunks(chunks, question, limit = 8) {
   const terms = tokenize(question);
-  if (!terms.length) return chunks.slice(0, limit);
+  const q = question.toLowerCase();
+  if (!terms.length) return [];
 
-  const scored = chunks.map((c) => {
-    const hay = `${c.title}\n${c.path || ""}\n${c.text}`.toLowerCase();
-    let score = 0;
-    for (const t of terms) {
-      if (hay.includes(t)) score += t.length > 4 ? 3 : 2;
-      // light boosts
-      if (c.type === "api" && /api|route|endpoint|http|get|post|url/.test(question.toLowerCase())) score += 2;
-      if (c.type === "function" && /function|method|class|symbol|export/.test(question.toLowerCase())) score += 2;
-      if (c.type === "overview" && /what|overview|about|purpose|for/.test(question.toLowerCase())) score += 2;
-      if (c.type === "doc" || c.type === "doc-body" || c.type === "narrative") {
-        if (/how|install|setup|start|readme|doc/.test(question.toLowerCase())) score += 1;
+  const scored = chunks
+    .filter((c) => c && !isNoiseChunk(c))
+    .map((c) => {
+      const hay = `${c.title}\n${c.path || ""}\n${c.text}`.toLowerCase();
+      let score = 0;
+      let termHits = 0;
+      for (const t of terms) {
+        if (hay.includes(t)) {
+          termHits += 1;
+          score += t.length > 4 ? 3 : 2;
+        }
+        if (c.path && c.path.toLowerCase().includes(t)) score += 2;
+        if (c.title && c.title.toLowerCase().includes(t)) score += 2;
       }
-    }
-    // path exact-ish
-    for (const t of terms) {
-      if (c.path && c.path.toLowerCase().includes(t)) score += 2;
-      if (c.title && c.title.toLowerCase().includes(t)) score += 2;
-    }
-    return { chunk: c, score };
-  });
+      if (termHits === 0) return { chunk: c, score: 0 };
+      if (termHits === 1 && terms.length >= 3) score = Math.max(0, score - 4);
 
-  return scored
+      if (c.type === "api" && /api|route|endpoint|http|get|post|url/.test(q)) score += 2;
+      if (c.type === "function" && /function|method|class|symbol|export/.test(q)) score += 2;
+      if (c.type === "overview" && /overview|purpose|project|about/.test(q)) score += 2;
+      if (
+        (c.type === "doc" || c.type === "doc-body" || c.type === "narrative") &&
+        /install|setup|readme|getting|start/.test(q)
+      ) {
+        score += 1;
+      }
+      if (/parallel|concurrent|connection|throughput|rps|load|scale|capacity/.test(q)) {
+        if (/parallel|concurrent|connection|limit|pool|cluster|worker|throughput|capacity|scale/.test(hay)) {
+          score += 5;
+        } else {
+          score -= 3;
+        }
+      }
+      return { chunk: c, score };
+    });
+
+  const ranked = scored
     .filter((s) => s.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score - a.score);
+
+  if (!ranked.length) return [];
+  const top = ranked[0].score;
+  const minAccept = Math.max(4, Math.ceil(top * 0.45));
+  return ranked
+    .filter((s) => s.score >= minAccept)
     .slice(0, limit)
     .map((s) => s.chunk);
 }
 
 function intentHints(question) {
   const q = question.toLowerCase();
+  if (/parallel|concurrent|connection|throughput|rps|load|scale|capacity/.test(q)) return "capacity";
   if (/api|route|endpoint|http/.test(q)) return "api";
   if (/function|method|class|export|symbol/.test(q)) return "function";
   if (/install|setup|getting started|run|start/.test(q)) return "install";
@@ -267,11 +308,26 @@ export function answerFromChunks({ analysis, chunks, question }) {
   let answer = "";
 
   if (!hits.length) {
-    answer = `I indexed ${repoName}, but nothing in the scanned docs/APIs/functions clearly matched that question. Try asking about the overview, a file path, an HTTP route, or a function name.`;
+    if (intent === "capacity") {
+      answer =
+        `I don’t see any documented connection limits, concurrency settings, or load numbers in the indexed content of ${repoName}. ` +
+        `If this is a static site (for example Astro/HTML), it typically doesn’t define app-level parallel connection limits — that would live in the host (Vercel/Nginx/etc.), not in this repo.`;
+    } else {
+      answer =
+        `I indexed ${repoName}, but nothing in the scanned docs/APIs/functions clearly matched that question. ` +
+        `Try asking about the overview, install steps, a file path, an HTTP route, or a function name.`;
+    }
     return { answer, sources: [], hits: [], intent, mode: "retrieval" };
   }
 
-  if (intent === "overview") {
+  if (intent === "capacity") {
+    answer =
+      `Here’s what I found about capacity/connections in ${repoName}:\n\n` +
+      hits
+        .slice(0, 5)
+        .map((h, i) => `${i + 1}. ${h.title} — ${h.text.replace(/\n+/g, " ").slice(0, 240)}`)
+        .join("\n");
+  } else if (intent === "overview") {
     answer = [
       `${analysis.repo?.title || repoName}: ${analysis.overview?.summary || "No summary available."}`,
       analysis.repo?.stack?.length ? `Detected stack: ${analysis.repo.stack.join(", ")}.` : null,
