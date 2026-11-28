@@ -3,6 +3,7 @@ import { join, relative, extname, basename } from "node:path";
 import { scanCode } from "./codeScan.js";
 import { scanImports } from "./imports.js";
 import { buildUnderstandingPipeline } from "./pipeline.js";
+import { enrichApisWithLifecycle } from "./apiLifecycle.js";
 
 const DOC_NAMES = new Set([
   "readme.md",
@@ -597,6 +598,20 @@ export async function analyzeRepo(root, meta) {
   const overviewSummary = narrative.sections[0]?.body || pkgDescription || "";
 
   const code = await scanCode(root);
+  code.apis = enrichApisWithLifecycle(code.apis, {
+    stack,
+    manifests,
+    structure,
+    sourceType: meta?.source,
+  });
+  // Keep group items in sync with enriched API objects when present
+  if (Array.isArray(code.apiGroups)) {
+    const byId = Object.fromEntries(code.apis.map((a) => [a.id, a]));
+    code.apiGroups = code.apiGroups.map((g) => ({
+      ...g,
+      items: (g.items || []).map((it) => byId[it.id] || it),
+    }));
+  }
   const imports = await scanImports(root);
 
   // Merge import-graph edges into the visual map when endpoints exist as parts

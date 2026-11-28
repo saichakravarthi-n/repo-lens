@@ -158,12 +158,15 @@ export function buildChunks(analysis) {
   }
 
   for (const api of analysis.apis || []) {
+    const life = api.lifecycle?.steps?.length
+      ? `\nLifecycle: ${api.lifecycle.steps.map((s) => `${s.title} (${s.layer}): ${s.detail}`).join(" → ")}`
+      : "";
     push({
       id: `api:${api.id}`,
       type: "api",
       title: `${api.method} ${api.path}`,
       path: api.file,
-      text: `HTTP API ${api.method} ${api.path}\n${api.explain}\nDefined in ${api.file}:${api.line}`,
+      text: `HTTP API ${api.method} ${api.path}\n${api.explain}\nDefined in ${api.file}:${api.line}${life}`,
     });
   }
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import ApiLifecycle from "./ApiLifecycle.jsx";
 
 const METHOD_COLORS = {
   GET: "#0f766e",
@@ -12,7 +13,7 @@ const METHOD_COLORS = {
   HEAD: "#64748b",
 };
 
-function ApiMap({ groups, apis, activeId, onSelect }) {
+function ApiMap({ groups, apis, activeGroupId, activeApiId, onSelectGroup, onSelectApi }) {
   const nodes = useMemo(() => {
     const list = groups.slice(0, 10);
     if (!list.length) return [];
@@ -34,10 +35,14 @@ function ApiMap({ groups, apis, activeId, onSelect }) {
     });
   }, [groups]);
 
-  const activeGroup = groups.find((g) => g.id === activeId) || groups[0];
+  const activeGroup = groups.find((g) => g.id === activeGroupId) || groups[0];
   const activeApis = activeGroup
     ? apis.filter((a) => activeGroup.items.some((i) => i.id === a.id))
     : apis;
+  const selectedApi =
+    apis.find((a) => a.id === activeApiId) ||
+    activeApis[0] ||
+    null;
 
   if (!groups.length) {
     return (
@@ -56,7 +61,7 @@ function ApiMap({ groups, apis, activeId, onSelect }) {
           return (
             <path
               key={`e-${n.id}`}
-              className={`map-edge${activeId === n.id || activeId === next.id ? " active" : ""}`}
+              className={`map-edge${activeGroupId === n.id || activeGroupId === next.id ? " active" : ""}`}
               d={`M ${n.x + n.w / 2} ${n.y + n.h / 2} Q 500 150 ${next.x + next.w / 2} ${next.y + next.h / 2}`}
             />
           );
@@ -64,13 +69,13 @@ function ApiMap({ groups, apis, activeId, onSelect }) {
         {nodes.map((n) => (
           <g
             key={n.id}
-            className={`map-node${activeId === n.id ? " active" : ""}`}
+            className={`map-node${activeGroupId === n.id ? " active" : ""}`}
             transform={`translate(${n.x} ${n.y})`}
             role="button"
             tabIndex={0}
-            onClick={() => onSelect(n.id)}
+            onClick={() => onSelectGroup(n.id)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") onSelect(n.id);
+              if (e.key === "Enter" || e.key === " ") onSelectGroup(n.id);
             }}
           >
             <rect width={n.w} height={n.h} rx="2" />
@@ -82,30 +87,40 @@ function ApiMap({ groups, apis, activeId, onSelect }) {
         ))}
       </svg>
       <div className="map-legend">
-        <span>Click a path group</span>
+        <span>Click a path group, then a route to see its lifecycle</span>
         <span>{apis.length} routes indexed</span>
         <span>{groups.length} groups</span>
       </div>
-      <div className="symbol-list">
-        {activeApis.map((api) => (
-          <button
-            type="button"
-            key={api.id}
-            className={`symbol-row${activeId === api.id ? " active" : ""}`}
-            onClick={() => onSelect(api.id)}
-          >
-            <span className="method-pill" style={{ color: METHOD_COLORS[api.method] || "#334155" }}>
-              {api.method}
-            </span>
-            <span className="symbol-main">
-              <strong>{api.path}</strong>
-              <span className="symbol-explain">{api.explain}</span>
-              <span className="symbol-meta">
-                {api.file}:{api.line}
+      <div className="api-split">
+        <div className="symbol-list">
+          {activeApis.map((api) => (
+            <button
+              type="button"
+              key={api.id}
+              className={`symbol-row${selectedApi?.id === api.id ? " active" : ""}`}
+              onClick={() => onSelectApi(api.id)}
+            >
+              <span className="method-pill" style={{ color: METHOD_COLORS[api.method] || "#334155" }}>
+                {api.method}
               </span>
-            </span>
-          </button>
-        ))}
+              <span className="symbol-main">
+                <strong>{api.path}</strong>
+                <span className="symbol-explain">{api.explain}</span>
+                <span className="symbol-meta">
+                  {api.file}:{api.line}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+        {selectedApi && (
+          <ApiLifecycle
+            key={selectedApi.id}
+            lifecycle={selectedApi.lifecycle}
+            method={selectedApi.method}
+            path={selectedApi.path}
+          />
+        )}
       </div>
     </div>
   );
@@ -205,16 +220,28 @@ export default function CodeAtlas({
   emptyHint = null,
 }) {
   const [tab, setTab] = useState(apis.length ? "apis" : "functions");
-  const [activeApi, setActiveApi] = useState(apiGroups[0]?.id || null);
+  const [activeGroup, setActiveGroup] = useState(apiGroups[0]?.id || null);
+  const [activeApi, setActiveApi] = useState(null);
   const [activeFn, setActiveFn] = useState(functions[0]?.id || null);
 
-  // When the focused slice changes, reset selection to the first available item
   useEffect(() => {
-    setActiveApi(apiGroups[0]?.id || null);
+    const groupId = apiGroups[0]?.id || null;
+    setActiveGroup(groupId);
+    const firstInGroup = groupId
+      ? apis.find((a) => apiGroups[0]?.items?.some((i) => i.id === a.id))
+      : apis[0];
+    setActiveApi(firstInGroup?.id || apis[0]?.id || null);
     setActiveFn(functions[0]?.id || null);
     if (!apis.length && functions.length) setTab("functions");
     else if (apis.length) setTab("apis");
   }, [apis, apiGroups, functions]);
+
+  function selectGroup(id) {
+    setActiveGroup(id);
+    const group = apiGroups.find((g) => g.id === id);
+    const first = apis.find((a) => group?.items?.some((i) => i.id === a.id));
+    if (first) setActiveApi(first.id);
+  }
 
   return (
     <div className="code-atlas">
@@ -241,7 +268,14 @@ export default function CodeAtlas({
         </button>
       </div>
       {tab === "apis" ? (
-        <ApiMap groups={apiGroups} apis={apis} activeId={activeApi} onSelect={setActiveApi} />
+        <ApiMap
+          groups={apiGroups}
+          apis={apis}
+          activeGroupId={activeGroup}
+          activeApiId={activeApi}
+          onSelectGroup={selectGroup}
+          onSelectApi={setActiveApi}
+        />
       ) : (
         <FunctionExplorer functions={functions} activeId={activeFn} onSelect={setActiveFn} />
       )}

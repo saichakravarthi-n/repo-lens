@@ -64,6 +64,11 @@ export function buildMarkdownReport(data) {
     lines.push("");
     for (const api of data.apis.slice(0, 80)) {
       lines.push(`- \`${api.method} ${api.path}\` — ${api.explain} (${api.file}:${api.line})`);
+      if (api.lifecycle?.steps?.length) {
+        lines.push(
+          `  - Lifecycle: ${api.lifecycle.steps.map((s) => `${s.title} [${s.layer}]`).join(" → ")}`
+        );
+      }
     }
     lines.push("");
   }

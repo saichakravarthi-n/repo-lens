@@ -8,6 +8,7 @@ const SHORT = {
   routes: "Routes",
   symbols: "Symbols",
   imports: "Imports",
+  lifecycle: "Lifecycle",
   ask: "Ask",
   "tree-sitter": "tree-sitter",
   embeddings: "Embeddings",

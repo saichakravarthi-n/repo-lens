@@ -70,6 +70,13 @@ export function buildUnderstandingPipeline({ meta, code, imports, docs, manifest
       })(),
     },
     {
+      id: "lifecycle",
+      name: "API request lifecycle",
+      kind: "deterministic",
+      status: "used",
+      detail: `Per-route hop map (client → TCP/TLS → edge/proxy → ${code?.stats?.apiCount || 0} handler(s) → response), including L3/L4/L7 labels`,
+    },
+    {
       id: "ask",
       name: hasLlm ? "Ask = retrieval + LLM polish" : "Ask = grounded retrieval",
       kind: hasLlm ? "hybrid" : "deterministic",

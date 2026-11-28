@@ -543,8 +543,8 @@ export default function App() {
                 <h2 className="section-title">APIs &amp; functions</h2>
                 <p className="section-note">
                   {filtering
-                    ? `Scoped to ${focusPartMeta?.name || focusPart}`
-                    : "Every detected route and symbol, with a plain-language note"}
+                    ? `Scoped to ${focusPartMeta?.name || focusPart} · pick a route for its request lifecycle`
+                    : "Pick a route to see client → TCP → server → handler → response"}
                 </p>
               </div>
               <CodeAtlas

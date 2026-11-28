@@ -981,6 +981,179 @@ a {
   color: var(--ink-3);
 }
 
+.api-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  border-top: 1px solid var(--line);
+  min-height: 320px;
+}
+
+.api-split .symbol-list {
+  border-top: 0;
+  max-height: 520px;
+  border-right: 1px solid var(--line);
+}
+
+.api-life {
+  padding: 0.9rem 1rem 1.1rem;
+  display: grid;
+  gap: 0.85rem;
+  align-content: start;
+  background:
+    linear-gradient(180deg, rgba(15, 118, 110, 0.04), transparent 40%),
+    rgba(255, 255, 255, 0.55);
+}
+
+.api-life-head {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.api-life-kicker {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.api-life-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: -0.015em;
+  font-family: var(--mono);
+  font-weight: 500;
+}
+
+.api-life-method {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.api-life-summary {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.84rem;
+}
+
+.api-life-flow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.api-life-step {
+  --life-i: 0;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.55rem;
+  align-items: start;
+  position: relative;
+  animation: lens-open 280ms var(--ease) both;
+  animation-delay: calc(var(--life-i) * 35ms);
+}
+
+.api-life-index {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--accent);
+  padding-top: 0.55rem;
+}
+
+.api-life-card {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.85);
+  padding: 0.55rem 0.7rem;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.api-life-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.6rem;
+}
+
+.api-life-card-top strong {
+  font-size: 0.9rem;
+  letter-spacing: -0.01em;
+}
+
+.api-life-layer {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  border: 1px solid var(--line);
+  padding: 0.1rem 0.35rem;
+}
+
+.api-life-layer.layer-l3 {
+  color: #0369a1;
+  border-color: rgba(3, 105, 161, 0.35);
+}
+
+.api-life-layer.layer-l4 {
+  color: #a16207;
+  border-color: rgba(161, 98, 7, 0.35);
+}
+
+.api-life-layer.layer-l7 {
+  color: var(--accent);
+  border-color: rgba(15, 118, 110, 0.35);
+}
+
+.api-life-layer.layer-app {
+  color: #7c3aed;
+  border-color: rgba(124, 58, 237, 0.3);
+}
+
+.api-life-card p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-2);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.api-life-arrow {
+  grid-column: 2;
+  width: 1px;
+  height: 0.45rem;
+  margin: -0.15rem 0 -0.15rem 0.85rem;
+  background: var(--line);
+}
+
+.api-life-note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.api-life-note b {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .api-split {
+    grid-template-columns: 1fr;
+  }
+
+  .api-split .symbol-list {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    max-height: 280px;
+  }
+}
+
 .fn-toolbar {
   display: grid;
   gap: 0.65rem;

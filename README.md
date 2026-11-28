@@ -7,6 +7,7 @@ Answers use the indexed session (docs, APIs, functions, source excerpts). If `OP
 ### Useful workflows
 
 - **Focus a part** on the map (or structure rail) to filter APIs, functions, and docs under that folder.
+- **API lifecycle** — select a route to see client → TCP/TLS → proxy/edge → server → handler → response (with L3/L4/L7 labels).
 - **Export markdown** / copy a brief of overview, APIs, functions, and walkthrough.
 - **Recent** git URLs and local paths reopen from the start screen.
 - **Ask starters** are generated from the APIs/functions found in this map.
