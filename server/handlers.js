@@ -2,8 +2,10 @@ import { normalizeGitUrl, shallowClone, cleanupClone, GitUrlError, fetchPublicAr
 import { analyzeRepo } from "./analyze.js";
 import {
   buildChunks,
+  buildAskBundle,
   storeSession,
   getSession,
+  sessionFromAskBundle,
   maybeLlmAnswer,
   sessionKeyForClone,
 } from "./corpus.js";
@@ -16,11 +18,12 @@ import {
 
 const inflight = new Map();
 
-function publicAnalysis(analysis, sessionId, sourceMeta = {}) {
+function publicAnalysis(analysis, sessionId, askBundle, sourceMeta = {}) {
   const { _docBodies, _sourceExcerpts, ...rest } = analysis;
   return {
     ...rest,
     sessionId,
+    askBundle,
     askReady: true,
     sourceType: sourceMeta.source || "git",
     localPath: sourceMeta.localPath || null,
@@ -43,7 +46,8 @@ async function runAnalysis({ dir, meta, ephemeral, localPath = null }) {
       analysis,
       chunks,
     });
-    return publicAnalysis(analysis, sessionId, {
+    const askBundle = buildAskBundle(analysis, chunks);
+    return publicAnalysis(analysis, sessionId, askBundle, {
       source: meta.source,
       localPath,
     });
@@ -169,6 +173,11 @@ export async function handleAsk(body = {}) {
     }
   }
 
+  // Serverless-safe: client resends askBundle from the map response
+  if (!session && body?.askBundle) {
+    session = sessionFromAskBundle(body.askBundle);
+  }
+
   if (!session) {
     const err = new Error("No indexed repo session found. Map the repository again, then ask.");
     err.status = 404;
@@ -182,7 +191,7 @@ export async function handleAsk(body = {}) {
   });
   return {
     ...result,
-    sessionId: session.id,
+    sessionId: session.id === "client-bundle" ? sessionId || "client-bundle" : session.id,
     repo: session.analysis.repo?.name,
   };
 }

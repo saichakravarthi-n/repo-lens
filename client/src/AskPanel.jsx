@@ -8,12 +8,13 @@ const SUGGESTIONS = [
   "How is the repo structured?",
 ];
 
-export default function AskPanel({ sessionId, repoName, url, localPath }) {
+export default function AskPanel({ sessionId, askBundle, repoName, url, localPath }) {
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [messages, setMessages] = useState([]);
   const endRef = useRef(null);
+  const canAsk = Boolean(sessionId || askBundle);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -30,7 +31,13 @@ export default function AskPanel({ sessionId, repoName, url, localPath }) {
       const res = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text, sessionId, url, localPath }),
+        body: JSON.stringify({
+          question: text,
+          sessionId,
+          askBundle,
+          url,
+          localPath,
+        }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Could not answer.");
@@ -110,15 +117,15 @@ export default function AskPanel({ sessionId, repoName, url, localPath }) {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Ask about APIs, functions, install, architecture…"
-          disabled={busy || !sessionId}
+          disabled={busy || !canAsk}
           aria-label="Question about this repository"
         />
-        <button className="btn btn-primary" type="submit" disabled={busy || !sessionId || !question.trim()}>
+        <button className="btn btn-primary" type="submit" disabled={busy || !canAsk || !question.trim()}>
           Ask
         </button>
       </form>
       {error && !messages.length && <div className="error-banner">{error}</div>}
-      {!sessionId && (
+      {!canAsk && (
         <div className="ask-warn">Map the repo first so there is an indexed session to ask against.</div>
       )}
     </div>

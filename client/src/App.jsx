@@ -349,6 +349,7 @@ export default function App() {
               </div>
               <AskPanel
                 sessionId={data.sessionId}
+                askBundle={data.askBundle}
                 repoName={data.repo?.name}
                 url={sourceMode === "git" ? url : undefined}
                 localPath={data.localPath || localPath || undefined}

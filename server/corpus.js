@@ -37,6 +37,57 @@ export function getSession(sessionId) {
   return sessions.get(sessionId) || null;
 }
 
+/**
+ * Portable ask context for serverless (Vercel) where in-memory sessions
+ * do not survive across function instances. Kept size-capped for request bodies.
+ */
+export function buildAskBundle(analysis, chunks) {
+  const portableChunks = (chunks || [])
+    .filter((c) => c && c.type !== "source") // drop bulky raw source excerpts
+    .map((c) => ({
+      id: c.id,
+      type: c.type,
+      title: c.title,
+      path: c.path || null,
+      text: String(c.text || "").slice(0, 1200),
+    }))
+    .slice(0, 180);
+
+  return {
+    v: 1,
+    repo: analysis.repo || {},
+    overview: analysis.overview || {},
+    parts: (analysis.parts || []).slice(0, 24),
+    narrative: (analysis.narrative || []).slice(0, 20),
+    apis: (analysis.apis || []).slice(0, 80),
+    functions: (analysis.functions || []).slice(0, 100),
+    documents: (analysis.documents || []).slice(0, 20),
+    chunks: portableChunks,
+  };
+}
+
+export function sessionFromAskBundle(askBundle) {
+  if (!askBundle || typeof askBundle !== "object" || !Array.isArray(askBundle.chunks)) {
+    return null;
+  }
+  if (!askBundle.chunks.length && !askBundle.repo) return null;
+  return {
+    id: "client-bundle",
+    cloneUrl: askBundle.repo?.name || "client-bundle",
+    createdAt: Date.now(),
+    chunks: askBundle.chunks,
+    analysis: {
+      repo: askBundle.repo || {},
+      overview: askBundle.overview || {},
+      parts: askBundle.parts || [],
+      narrative: askBundle.narrative || [],
+      apis: askBundle.apis || [],
+      functions: askBundle.functions || [],
+      documents: askBundle.documents || [],
+    },
+  };
+}
+
 export function buildChunks(analysis) {
   const chunks = [];
   const push = (chunk) => {
