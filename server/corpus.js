@@ -187,6 +187,31 @@ export function buildChunks(analysis) {
     });
   }
 
+  for (const edge of analysis.importEdges || []) {
+    push({
+      id: `import:${edge.from}->${edge.to}`,
+      type: "import",
+      title: `${edge.from} imports ${edge.to}`,
+      path: edge.via || null,
+      text: `Import graph: ${edge.from} → ${edge.to} (label: ${edge.label || "imports"})${edge.via ? ` via ${edge.via}` : ""}`,
+    });
+  }
+
+  if (analysis.understanding?.summary) {
+    push({
+      id: "understanding",
+      type: "understanding",
+      title: "How Repo Lens understood this folder",
+      text: [
+        analysis.understanding.summary,
+        `Mode: ${analysis.understanding.mode}; LLM: ${analysis.understanding.llm}`,
+        ...(analysis.understanding.tools || []).map(
+          (t) => `${t.name} [${t.status}/${t.kind}]: ${t.detail}`
+        ),
+      ].join("\n"),
+    });
+  }
+
   // Raw source excerpts captured during analyze
   for (const src of analysis._sourceExcerpts || []) {
     push({

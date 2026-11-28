@@ -1,6 +1,8 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative, extname, basename } from "node:path";
 import { scanCode } from "./codeScan.js";
+import { scanImports } from "./imports.js";
+import { buildUnderstandingPipeline } from "./pipeline.js";
 
 const DOC_NAMES = new Set([
   "readme.md",
@@ -577,7 +579,7 @@ export async function analyzeRepo(root, meta) {
   const manifests = await loadManifests(root);
   const stack = inferStack(manifests, structure);
   const parts = buildParts(structure, manifests, docs);
-  const connections = buildConnections(parts, docs, stack);
+  let connections = buildConnections(parts, docs, stack);
   const pkgDescription =
     manifests.packageJson && typeof manifests.packageJson.description === "string"
       ? manifests.packageJson.description.trim()
@@ -595,6 +597,24 @@ export async function analyzeRepo(root, meta) {
   const overviewSummary = narrative.sections[0]?.body || pkgDescription || "";
 
   const code = await scanCode(root);
+  const imports = await scanImports(root);
+
+  // Merge import-graph edges into the visual map when endpoints exist as parts
+  const partIds = new Set(parts.map((p) => p.id));
+  const partByName = Object.fromEntries(parts.map((p) => [p.name.toLowerCase(), p]));
+  for (const edge of imports.edges || []) {
+    const from = partByName[String(edge.from).toLowerCase()];
+    const to = partByName[String(edge.to).toLowerCase()];
+    if (!from || !to) continue;
+    if (!partIds.has(from.id) || !partIds.has(to.id)) continue;
+    const fromId = from.id;
+    const toId = to.id;
+    const exists = connections.some(
+      (c) => c.from === fromId && c.to === toId && (c.label === "imports" || c.label === "uses")
+    );
+    if (!exists) connections.push({ from: fromId, to: toId, label: "imports" });
+  }
+  connections = connections.slice(0, 24);
 
   // Server-only grounding material for Ask (stripped before client response in index.js if needed)
   const docBodies = docs.slice(0, 20).map((d) => ({
@@ -620,6 +640,23 @@ export async function analyzeRepo(root, meta) {
       body: `Indexed ${code.stats.functionCount} function(s)/class(es) from source (scanned ${code.stats.filesScanned} files). Notable names: ${top}.`,
     });
   }
+  if (imports.stats.graphEdges > 0) {
+    narrative.sections.push({
+      id: "imports",
+      title: "Import relationships",
+      source: null,
+      body: `Detected ${imports.stats.graphEdges} cross-folder import edge(s) from ${imports.stats.filesWithImports} file(s) — used to connect nodes on the map.`,
+    });
+  }
+
+  const understanding = buildUnderstandingPipeline({
+    meta,
+    code,
+    imports,
+    docs,
+    manifests,
+    stack,
+  });
 
   return {
     repo: {
@@ -640,9 +677,12 @@ export async function analyzeRepo(root, meta) {
       apiCount: code.stats.apiCount,
       functionCount: code.stats.functionCount,
       filesScanned: code.stats.filesScanned,
+      importEdges: imports.stats.graphEdges,
     },
     parts,
     connections,
+    importEdges: imports.edges,
+    understanding,
     narrative: narrative.sections,
     structure,
     documents: docs.map((d) => ({

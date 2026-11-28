@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import RepoMap from "./RepoMap.jsx";
 import CodeAtlas from "./CodeAtlas.jsx";
 import AskPanel from "./AskPanel.jsx";
+import UnderstandingStack from "./UnderstandingStack.jsx";
 import { filesFromDirectoryInput } from "./folderUpload.js";
 
 const EXAMPLES = [
@@ -338,6 +339,16 @@ export default function App() {
                 </button>
               </div>
             </div>
+
+            {data.understanding && (
+              <div className="section">
+                <div className="section-head">
+                  <h2 className="section-title">How we understand this folder</h2>
+                  <p className="section-note">Tools and methods used for this map — no closed LLM required</p>
+                </div>
+                <UnderstandingStack understanding={data.understanding} />
+              </div>
+            )}
 
             <div className="section">
               <div className="section-head">
